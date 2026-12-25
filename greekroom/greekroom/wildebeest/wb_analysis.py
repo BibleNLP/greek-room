@@ -1324,7 +1324,7 @@ class WildebeestAnalysis:
                                      "check": check_type, "severity": 0.7}
                 if punct_char == "|":
                     m = regex.search(r'(\pL)(\pM*)$', left_context)
-                    if self.unicode_util.char_unicode_script(m.group(1)) in ("DEVANAGARI", ):
+                    if m and self.unicode_util.char_unicode_script(m.group(1)) in ("DEVANAGARI", ):
                         action_menu = [{"substitute": "।", "confidence": 0.6}]
                         dyn_feedback_item["actionMenu"] = action_menu
                         dyn_feedback_item["check"] = "GreekRoom:Wildebeest:punctuation:repair:vertical line:danda"
