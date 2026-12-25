@@ -210,6 +210,7 @@ used for non-local checks</summary>
 * In Wildebeest, it can be used to identify characters that are rare (and therefore suspicious) in a larger corpus.
 * This can be done by calling wb_c.check on the complete text corpus so far but without an actual check. This might take a few seconds but only has to be done once. This corpus initialization is followed by a number of actual check calls. The text corpus is updated automatically. The original initialization allows for checks that are not local to the verses being checked (such as the rare-character check).
 * Alternatively, a text editor can make stateless calls on a verse or a chapter at a time. These are too short to meet the minimum number of characters (50,000) required for the rare-character test kicks in. Then, somewhat rarely, the text editor might call Wildebeest on a large text, but limiting the checks to \["GreekRoom:Wildebeest:character:rare"\]. Most raw Bible translation projects contain a modest number of rare characters (1-10).
+* The script check determines the dominant script from the current request or, if supplied, the updated text corpus. It reports findings only for sentences in the current request.
 * For spell checking, the text corpus with its corpus statistics will be even more important.
 * Corpus statistics are automatically updated when <tt>wb_c.check()</tt> is called with a text-corpus argument.
 * We recommend to keep the text corpus up to date by also calling <tt>wb_c.check()</tt> on any newly updated sentences (without checks).

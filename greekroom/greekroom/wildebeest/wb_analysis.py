@@ -1324,7 +1324,7 @@ class WildebeestAnalysis:
                                      "check": check_type, "severity": 0.7}
                 if punct_char == "|":
                     m = regex.search(r'(\pL)(\pM*)$', left_context)
-                    if self.unicode_util.char_unicode_script(m.group(1)) in ("DEVANAGARI", ):
+                    if m and self.unicode_util.char_unicode_script(m.group(1)) in ("DEVANAGARI", ):
                         action_menu = [{"substitute": "।", "confidence": 0.6}]
                         dyn_feedback_item["actionMenu"] = action_menu
                         dyn_feedback_item["check"] = "GreekRoom:Wildebeest:punctuation:repair:vertical line:danda"
@@ -1416,7 +1416,7 @@ class WildebeestAnalysis:
                     self.dyn_json_results.add(dyn_feedback_item)
                     # sys.stderr.write(f'Punct-space: {json.dumps(dyn_feedback_item)}\n')
 
-    def dyn_checks(self):
+    def dyn_checks(self, script_context: corpus.TextCorpus | None = None):
         if self.dyn_selector_match("GreekRoom:Wildebeest"):
             if self.dyn_selector_match("GreekRoom:Wildebeest:encoding"):
                 self.dyn_encoding_check()
@@ -1434,14 +1434,19 @@ class WildebeestAnalysis:
             if self.dyn_selector_match("GreekRoom:Wildebeest:character:rare"):
                 self.dyn_rare_char_check()
             if self.dyn_selector_match("GreekRoom:Wildebeest:script"):
+                if script_context is not None:
+                    # The Python API skips the CLI's aggregate(). Corpus counts also
+                    # contain digit block names and zero counts from replaced text.
+                    self.collect_script_counts({char: count for char, count in script_context.counts.items()
+                                                if len(char) == 1 and count > 0})
+                    self.script_repair = ScriptRepair(self)
                 self.dyn_script_check()
         self.dyn_json["result"] = self.dyn_json_results.listify(self.ref_id_list)
 
-    def aggregate(self) -> None:
-        """Aggregate raw counts and examples into result Wildebeest analysis structure."""
+    def collect_script_counts(self, character_counts: dict[str, int]) -> None:
         # Collect info on letter scripts (e.g. LATIN, CYRILLIC), number scripts (e.g. ASCII_DIGIT, ARABIC_INDIC_DIGIT),
         #    other scripts (e.g. ASCII_PUNCTUATION, GENERAL_PUNCTUATION, SPACE)
-        for char in sorted(self.character_count):
+        for char, count in sorted(character_counts.items()):
             unicode_cat = self.unicode_util.unicode_category(char)
             unicode_block = self.unicode_util.unicode_block(char)
             unicode_script = self.unicode_util.unicode_script(unicode_block, char)
@@ -1449,20 +1454,21 @@ class WildebeestAnalysis:
             if unicode_cat.startswith('L') \
                     and unicode_block not in ('SPACING_MODIFIER_LETTERS', 'MODIFIER_TONE_LETTERS'):
                 if unicode_script:
-                    count = self.character_count[char]
                     self.script_count_letter[unicode_script] += count
                     self.script_examples_letter[unicode_script] += char
             elif unicode_cat.startswith('N'):  # number
                 if unicode_script:
-                    count = self.character_count[char]
                     self.script_count_number[unicode_script] += count
                     self.script_examples_number[unicode_script] += char
             else:
                 if unicode_script:
                     unicode_script = self.unicode_util.modified_unicode_script(unicode_cat, unicode_script)
-                    count = self.character_count[char]
                     self.script_count_other[unicode_script] += count
                     self.script_examples_other[unicode_script] += char
+
+    def aggregate(self) -> None:
+        """Aggregate raw counts and examples into result Wildebeest analysis structure."""
+        self.collect_script_counts(self.character_count)
         unicode_scripts_letter = sorted(self.script_count_letter, key=self.script_count_letter.get, reverse=True)
         unicode_scripts_number = sorted(self.script_count_number, key=self.script_count_number.get, reverse=True)
         unicode_scripts_other = sorted(self.script_count_other, key=self.script_count_other.get, reverse=True)
@@ -2340,7 +2346,7 @@ class WildebeestAnalysis:
         _n_snt = self.extract_json_input(args)
         self.text_corpus = text_corpus or corpus.TextCorpus()
         self.text_corpus.add_text_corpus(self.snt_list, self.ref_id_list)
-        self.dyn_checks()
+        self.dyn_checks(script_context=self.text_corpus)
         return self.dyn_json
 
 
